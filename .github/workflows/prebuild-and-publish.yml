@@ -1,4 +1,5 @@
-# GitHub Actions workflow for building precompiled native addons and publishing to npm
+# GitHub Actions workflow for building precompiled native addons and attaching them to a GitHub release
+# This fork is not published to npm: consumers install the .tgz attached to the release
 # This workflow creates prebuilt binary files (.node) for Windows and Linux
 # so users don't need to compile from source when installing the package
 name: Prebuild and Publish
@@ -13,7 +14,6 @@ on:
 # Permissions required for this workflow
 permissions:
   contents: read # Read repository contents (code, files)
-  id-token: write # Required for trusted publishing to npm (no API token needed)
 
 jobs:
   # First job: Build precompiled native addons for different Node.js versions and platforms
@@ -132,10 +132,12 @@ jobs:
           name: prebuilds-${{ matrix.node }}-${{ matrix.arch }}-${{ matrix.platform }}
           path: prebuilds/* # Upload all files in the prebuilds directory
 
-  # Second job: Create GitHub release and publish package to npm
+  # Second job: Pack the npm tarball and create the GitHub release
   # This job waits for all prebuild jobs to complete, then publishes everything
   publish:
-    name: Create release and publish
+    name: Create release
+    permissions:
+      contents: write # Required to create the release with the default token
     runs-on: ubuntu-latest # Always use Ubuntu for publishing (consistent environment)
     needs: build-prebuilds # Wait for all prebuild jobs to finish successfully
     steps:
@@ -146,14 +148,19 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: "24" # Use latest LTS Node.js for publishing
-          registry-url: "https://registry.npmjs.org" # Configure for npm registry publishing
+          node-version: "24"
 
       # Step 3: Install dependencies without running scripts
       # --ignore-scripts prevents install/postinstall scripts that might try to build
       # We don't need to build here since we'll use the prebuilt binaries
       - name: Install deps
         run: npm ci --ignore-scripts
+
+      # lib/ is not versioned, so it is compiled before packing
+      - name: Pack npm tarball
+        run: |
+          npx --no-install tsc
+          npm pack --ignore-scripts
 
       # Step 4: Download all prebuild artifacts from the previous jobs
       # This gets all the .node files created by the 8 build jobs
@@ -167,19 +174,11 @@ jobs:
       - name: Create or update GitHub Release
         uses: softprops/action-gh-release@v1
         with:
-          files: prebuilds/**/* # Include all prebuild files in the release
+          files: |
+            prebuilds/**/*
+            *.tgz
           draft: false # Make it a public release immediately
           prerelease: false # This is a stable release, not a pre-release
           generate_release_notes: true # Auto-generate release notes from commits/PRs
         env:
-          # Use your custom GitHub token (RELEASE_TOKEN) for authentication
-          # This token needs "Contents: write" permission to create releases
-          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-
-      # Step 6: Publish the package to npm
-      # The prepublishOnly script in package.json will run automatically before this
-      # which compiles TypeScript
-      - name: Publish to npm
-        run: npm publish
-        # No NODE_AUTH_TOKEN needed because you're using npm's trusted publishing
-        # The id-token: write permission allows GitHub to authenticate with npm directly
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
