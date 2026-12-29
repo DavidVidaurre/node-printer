@@ -30,7 +30,7 @@ jobs:
           # Node.js 18.x builds
           - node: "18.x"
             arch: "x64" # 64-bit architecture
-            runner: windows-latest # Windows Server runner
+            runner: windows-2022 # VS 2022: node-gyp bundled in prebuild cannot detect VS 2026
             platform: win32 # Platform identifier for prebuild
           - node: "18.x"
             arch: "x64"
@@ -39,7 +39,7 @@ jobs:
           # Node.js 20.x builds
           - node: "20.x"
             arch: "x64"
-            runner: windows-latest
+            runner: windows-2022
             platform: win32
           - node: "20.x"
             arch: "x64"
@@ -48,7 +48,7 @@ jobs:
           # Node.js 22.x builds
           - node: "22.x"
             arch: "x64"
-            runner: windows-latest
+            runner: windows-2022
             platform: win32
           - node: "22.x"
             arch: "x64"
@@ -57,7 +57,7 @@ jobs:
           # Node.js 24.x builds
           - node: "24.x"
             arch: "x64"
-            runner: windows-latest
+            runner: windows-2022
             platform: win32
           - node: "24.x"
             arch: "x64"
